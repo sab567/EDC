@@ -1,0 +1,216 @@
+= Question supplémentaire
+= Cas WebCaisse : Java, SQL et sécurité
+
+== NF525
+
+La norme NF525 impose que les logiciels de caisse conservent toutes les ventes et toutes les modifications.  
+On ne doit donc jamais supprimer ou modifier une vente sans laisser de trace.
+
+Pour WebCaisse, cela signifie qu’il faut garder un historique des actions.  
+Par exemple, on peut utiliser des tables d’historique ou des journaux afin de savoir **qui a fait quoi et à quel moment**.
+
+== Mot de passe par mail
+
+Envoyer un mot de passe en clair par mail est une faille de sécurité importante.  
+En effet, un email peut être intercepté ou piraté. Une autre personne pourrait donc récupérer le mot de passe.
+
+Cela pose un problème de **confidentialité** et d’**intégrité**, car quelqu’un d’autre pourrait accéder au compte et modifier les données.
+
+En plus, le **RGPD interdit de stocker ou transmettre les mots de passe en clair**.
+
+Une solution plus sécurisée serait :
+
+. Le client remplit un formulaire d’inscription.
+. Le système enregistre le compte.
+. Un email est envoyé avec un **lien d’activation unique et temporaire**.
+. Le client clique sur ce lien.
+. Il choisit lui-même son mot de passe.
+. Le mot de passe est **haché** avant d’être enregistré.
+
+Le lien d’activation expire après utilisation ou après un certain temps.
+
+== Table FormuleSouscrite
+
+Au départ, la table contenait seulement :
+
+`idPointDeVente` et `idFormule`.
+
+Le problème est qu’il n’y a **aucune information de date**.  
+On ne sait donc pas :
+
+* quand la formule a commencé
+* quand elle s’est terminée
+* combien de temps elle a été utilisée
+
+Dans ce cas, il devient impossible de faire une **facturation mensuelle correcte**.
+
+== Correction de la table
+
+Une meilleure structure serait :
+
+`FormuleSouscrite(idSouscription, idPointDeVente, idFormule, dateDebut, dateFin)`
+
+* `idSouscription` : clé primaire
+* `idPointDeVente` : clé étrangère
+* `idFormule` : clé étrangère
+
+Avec cette structure, on peut garder **l’historique des formules** et calculer la facturation selon la durée.
+
+== Trigger
+
+On peut ajouter un **trigger** qui s’exécute après une modification de la table `FormuleSouscrite`.
+
+Ce trigger va enregistrer les changements dans une table `AuditChangementFormule` avec :
+
+* l’id du point de vente
+* l’ancienne formule
+* la nouvelle formule
+* la date du changement
+
+Cela permet d’avoir une **traçabilité complète**, ce qui aide à respecter la norme NF525.
+
+== WHERE vs HAVING
+
+`WHERE` sert à filtrer les données **avant le regroupement**.
+
+`HAVING` sert à filtrer les résultats **après un GROUP BY**.
+
+Dans la méthode `listeConsoAFideliser`, on utilise `HAVING COUNT(...) > seuil` car on filtre sur **le nombre de ventes par consommateur**.
+
+== Concaténation SQL
+
+Si on construit une requête SQL en concaténant directement une variable utilisateur, par exemple :
+
+`"... HAVING COUNT(*) > " + seuil`
+
+un utilisateur malveillant peut modifier la requête.
+
+C’est ce qu’on appelle une **injection SQL**, une faille bien connue dans l’OWASP.
+
+== PreparedStatement
+
+`PreparedStatement` permet de séparer la requête SQL et les paramètres.
+
+Les valeurs sont envoyées séparément, ce qui empêche les injections SQL.  
+C’est donc **plus sécurisé et plus fiable** que d’utiliser `Statement`.
+
+== instanceof
+
+Le mot-clé `instanceof` permet de vérifier le type d’un objet.
+
+Dans `compareLieuVente`, il permet de savoir si une vente est :
+
+* une `VenteEcommerce`
+* ou une `VenteMagasin`
+
+Cela permet de faire des calculs différents selon le type de vente.
+
+Cependant, ce n’est pas toujours la solution la plus propre.  
+On pourrait aussi utiliser le **polymorphisme**.
+
+== Division par zéro
+
+Si `totalEcom` vaut 0, alors l’instruction :
+
+`totalMag / totalEcom`
+
+provoquera une **division par zéro**.
+
+Il faut donc vérifier la valeur avant :
+
+[source,java]
+----
+if (totalEcom == 0) {
+    return 0;
+}
+return totalMag / totalEcom;
+----
+
+== Launcher et Main
+
+La classe `Launcher` sert à démarrer correctement l’application JavaFX.
+
+La classe `Main` contient la méthode `start()` qui initialise l’interface graphique, les scènes et les contrôleurs.
+
+Sans cette structure, l’application JavaFX peut ne pas démarrer correctement.
+
+== Tests unitaires
+
+Le test `testInitConso` vérifie qu’un objet `ConsoFidele` commence bien avec **0 point de fidélité**.
+
+Le test `testAddMontant` vérifie que les points sont ajoutés correctement selon le programme de fidélité.
+
+Par exemple :
+
+* 10 points pour une dépense entre 100 € et 200 €
+* 20 points entre 201 € et 500 €
+* 50 points au-dessus de 500 €
+
+== Statistiques
+
+La méthode `statVente` calcule le **pourcentage de ventes réalisées par des clients fidèles**.
+
+La méthode `getNbVentes` retourne simplement **le nombre de ventes dans la liste**.
+
+Le constructeur de `VenteEcommerce` appelle le constructeur parent avec `super()` puis ajoute :
+
+* l’adresse de livraison
+* l’option de livraison
+
+La méthode `compareLieuVente` compare le montant total des ventes en magasin et en e-commerce.
+
+Il faut simplement faire attention à **éviter la division par zéro**.
+
+On peut aussi filtrer les ventes supérieures à un certain montant et retourner une `ArrayList<Vente>`.
+
+== Exemples de requêtes SQL
+
+Liste des consommateurs ayant fait une vente en 2017 :
+
+[source,sql]
+----
+SELECT DISTINCT c.nom, c.prenom, c.mail
+FROM Conso c
+JOIN Vente v ON v.idConso = c.id
+WHERE YEAR(v.dateVente) = 2017;
+----
+
+Nombre de consommateurs fidèles entre 18 et 30 ans :
+
+[source,sql]
+----
+SELECT COUNT(*)
+FROM ConsoFidele
+WHERE TIMESTAMPDIFF(YEAR, dateNaiss, CURDATE()) BETWEEN 18 AND 30;
+----
+
+Montant total des ventes par consommateur :
+
+[source,sql]
+----
+SELECT c.nom, c.prenom, SUM(v.montantVente)
+FROM Conso c
+JOIN Vente v ON v.idConso = c.id
+GROUP BY c.id;
+----
+
+== Exemple PreparedStatement en Java
+
+[source,java]
+----
+String requete = "SELECT c.nom, c.prenom, c.mail, COUNT(v.id) AS nbVentes " +
+                 "FROM Conso c " +
+                 "JOIN Vente v ON c.id = v.idConso " +
+                 "WHERE c.id NOT IN (SELECT id FROM ConsoFidele) " +
+                 "AND v.dateVente BETWEEN ? AND ? " +
+                 "GROUP BY c.id, c.nom " +
+                 "HAVING COUNT(v.id) > ?";
+
+PreparedStatement pstmt = conn.prepareStatement(requete);
+
+pstmt.setDate(1, Date.valueOf(dateDeb));
+pstmt.setDate(2, Date.valueOf(dateFin));
+pstmt.setInt(3, seuil);
+
+ResultSet rs = pstmt.executeQuery();
+----
