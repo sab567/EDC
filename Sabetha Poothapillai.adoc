@@ -1,0 +1,193 @@
+= Correction Personnalisée - TP Étude de Cas WebCaisse
+:author: Correction pour M. Poothapillai
+:toc: left
+:toc-title: Sommaire
+:icons: font
+
+Bonjour M. Poothapillai.
+
+Globalement, c'est très bien sur les parties EDC et questions de synthèse. Vous maîtrisez  bien les concepts de bases de données, de requêtage SQL, de sécurité et de programmation Java.
+
+
+Voici un retour détaillé sur vos réponses, avec quelques pistes d'approfondissement.
+
+---
+
+== Mission 1 : Souscription en ligne et Sécurité
+
+=== Question 1.1 — Proposition de structure de base de données
+**Votre proposition :** Utilisation de PlantUML avec les classes `Client`, `PointDeVente`, `Formule`, `ProgrammeFidelite`, `SouscriptionPointVente`, `Langue` et `ActiverLangue`.
+
+[WARNING]
+.Commentaire - Incomplet
+====
+Votre formalisme PlantUML est excellent et très clair. Les liens entre le client, ses points de vente et les souscriptions sont corrects.
+
+Pour l'étude de cas c'est très bien car la partie Modélisation est allégée dorénavant. Ci dessous quelques remarques pour une modélisation plus poussée et complète.
+
+Cependant, il manque une notion essentielle visible sur la maquette du formulaire (Document 2 du sujet) : **les Modules**.
+Une formule contient plusieurs modules (Gestion des ventes, Gestion des stocks, GRC, etc.), et un module peut appartenir à plusieurs formules. Il fallait donc ajouter une table `Module` (#id, libelle) et une table de liaison `Composer` (#idFormule, #idModule). De plus, l'activation des langues (votre table `ActiverLangue`) doit également être liée au `Module` et non seulement au point de vente.
+====
+
+=== Question 1.2 — Faille de l'envoi de mot de passe
+**Votre réponse :** Identification de la faille de Confidentialité, violation du RGPD, et proposition d'un processus avec un lien d'activation temporaire.
+
+[TIP]
+.Commentaire - Excellent
+====
+Rien à redire, c'est un sans-faute. Vous avez parfaitement mobilisé la matrice DICP et le RGPD. Votre processus sécurisé (envoi d'un jeton unique et temporaire pour que l'utilisateur choisisse et hache son mot de passe) est exactement la norme attendue dans l'industrie (ou l'utilisation d'un fournisseur d'identité comme OAuth2).
+
+
+====
+
+=== Questions 1.3 et 1.4 — Historisation des formules
+**Votre réponse :** Identification de l'absence de temporalité et ajout de `dateDebut` et `dateFin`.
+
+[NOTE]
+.Commentaire - Très bien
+====
+Parfaite compréhension du problème. Sans horodatage, la facturation mensuelle (au prorata temporis) est impossible. Votre structure corrigée avec un identifiant de souscription ou une clé primaire composée incluant la date est la bonne approche.
+====
+
+=== Question 1.5 — Trigger SQL
+**Votre réponse :** Création de la table `AuditChangementFormule` et du trigger `tg_audit_changement_formule` avec la condition `IF OLD.idFormule <> NEW.idFormule`.
+
+[TIP]
+.Commentaire - Excellent réflexe
+====
+Votre code SQL est très propre. L'ajout de la condition `IF OLD.idFormule <> NEW.idFormule` est une excellente pratique : cela évite d'insérer des lignes d'audit inutiles si une mise à jour (UPDATE) touche la ligne sans réellement modifier la formule. C'est un code de qualité professionnelle.
+====
+
+== Mission 2 : Fidélisation des consommateurs
+
+=== Question 2.1 — Requêtes SQL
+**Vos requêtes :**
+
+[WARNING]
+.Commentaire - Une petite omission
+====
+* **Requête a (Ventes 2017) :** Parfaite. L'utilisation de `DISTINCT` est très pertinente.
+* **Requête b (Tranche d'âge) :** Parfaite. La fonction `TIMESTAMPDIFF` est bien utilisée.
+* **Requête c (Total des ventes) :** Attention, la consigne demandait explicitement "la liste des consommateurs (nom, prénom, **adresse de courriel**) avec le montant total". Vous avez oublié d'inclure `c.mail` dans votre clause `SELECT` et dans votre `GROUP BY`. Le reste de l'agrégation avec `SUM()` est juste.
+====
+
+=== Questions 2.2 et 2.3 — Faille de sécurité (OWASP) et PreparedStatement
+**Votre réponse :** Identification de l'Injection SQL et réécriture du code avec `PreparedStatement`.
+
+[TIP]
+.Commentaire - Très bien
+====
+Vous avez parfaitement identifié la faille (Injection SQL par concaténation) et mis en œuvre la bonne parade. L'utilisation de `PreparedStatement` permet de pré-compiler la requête et de traiter les paramètres comme de pures données, neutralisant ainsi les caractères malveillants.
+Votre code Java est complet, avec une très bonne gestion des objets `java.sql.Date`.
+
+
+====
+
+=== Questions 2.4 et 2.5 — Tests unitaires (JUnit)
+**Votre réponse :** Tests d'initialisation et des tranches de montants.
+
+[NOTE]
+.Commentaire - Parfait
+====
+Les assertions (`assertEquals`) sont très bien écrites et couvrent tous les cas limites des règles de gestion (tranches à 10, 30 et 80 points). Vous maîtrisez les principes du TDD (Test Driven Development).
+====
+
+== Mission 3 : Statistiques de ventes (POO)
+
+=== Questions 3.1 à 3.3 — Javadoc, Méthodes et Constructeur
+**Votre réponse :** Implémentation conforme.
+
+[NOTE]
+.Commentaire - Très bien
+====
+Rien à signaler. L'utilisation de `super(...)` dans le constructeur de la classe fille est correctement réalisée.
+====
+
+=== Questions 3.4 et 3.5 — Polymorphisme et Robustesse
+**Votre réponse :** Utilisation de `instanceof` et sécurisation de la division par zéro.
+
+[TIP]
+.Commentaire - L'anti-pattern `instanceof`
+====
+Vous avez repéré la faille de robustesse (Division par zéro) et proposé la bonne parade mathématique.
+
+Concernant la question 3.4, vous avez utilisé `instanceof` pour résoudre le problème posé, ce qui fonctionne. Vous avez d'ailleurs noté dans vos questions de synthèse que *ce n'est pas toujours la solution la plus propre et qu'on pourrait utiliser le polymorphisme*. C'est une excellente remarque !
+
+**Pour aller plus loin (Principe Ouvert/Fermé) :** L'opérateur `instanceof` est considéré comme un "Anti-Pattern" (une mauvaise pratique) car il viole le polymorphisme. Si demain Nasdy ajoute un type `VentePrivee`, vous devrez modifier ce code et ajouter un nouveau `else if`.
+La "bonne" méthode orientée objet consisterait à créer une méthode abstraite `getMontantPourStatistique(TypeLieu type)` dans la classe mère `Vente`, et chaque sous-classe implémenterait son propre comportement.
+
+
+====
+
+=== Question 3.6 — Filtrage des ventes
+**Votre réponse :** Boucle `for` avec condition et ajout dans une nouvelle `ArrayList`.
+
+[NOTE]
+.Commentaire pédagogique - Validé
+====
+C'est exactement l'algorithme standard attendu dans ce type d'étude de cas. Code clair et fonctionnel.
+====
+
+---
+
+== Partie 3 : Questions de synthèse (Java, SQL et Sécurité)
+
+[TIP]
+.Commentaire - Une excellente vue d'ensemble
+====
+M. Poothapillai, votre synthèse démontre une vraie maturité technique.
+Il reste à valider que vous vous l'êtes appropriée et que ce n'est pas seulement l'IA ! (donc il faut m'appeler avant de publier votre travail) .
+
+Sur la réponse, vous ne vous contentez pas de donner des définitions scolaires, vous reliez les concepts entre eux (par exemple, la norme NF525 avec l'usage concret des Triggers SQL). C'est exactement l'état d'esprit attendu d'un futur développeur, mais il faut pouvoir démontrer que vous dominez et maitrisez le travail des IA.
+====
+
+Voici un retour détaillé sur vos analyses :
+
+=== 1. Normes et Traçabilité (NF525 et Triggers)
+**Votre analyse :** Vous reliez la norme NF525 (inaltérabilité, conservation) à la nécessité de ne jamais supprimer une vente sans trace, et vous justifiez l'utilisation du Trigger pour automatiser l'alimentation d'une table d'audit.
+
+* **Mon retour :** C'est un excellent raisonnement. Techniquement, la norme interdit toute modification directe d'une ligne validée sans une opération de "contre-passation". Le déclencheur (Trigger) est en effet l'outil idéal côté base de données pour s'assurer qu'aucune modification de contrat n'échappe à la surveillance, même si elle est effectuée manuellement par un administrateur directement en SQL.
+
+=== 2. Cybersécurité et OWASP (Mots de passe et Injections SQL)
+**Votre analyse :** Vous avez parfaitement défini les enjeux de confidentialité et d'intégrité liés aux e-mails en clair, en rappelant l'interdiction RGPD. Vous avez également très bien expliqué le mécanisme de l'injection SQL et la protection apportée par `PreparedStatement`.
+
+* **Mon retour :** Validé à 100%. Votre explication sur la séparation de la requête et de ses paramètres (qui deviennent de pures données non exécutables) est très claire. Notez que pour l'authentification, au-delà du lien temporaire que vous proposez (qui est une très bonne pratique), l'industrie s'oriente de plus en plus vers la délégation d'authentification (OAuth2 avec Google, Microsoft, etc.).
+
+=== 3. SQL Avancé (WHERE vs HAVING)
+**Votre analyse :** Le `WHERE` filtre avant le regroupement, le `HAVING` filtre après un `GROUP BY`.
+
+* **Mon retour :** Définition concise et parfaitement exacte. C'est un classique des entretiens techniques, et vous l'avez bien maîtrisé avec l'exemple du `COUNT(...) > seuil`.
+
+=== 4. Robustesse Java (Division par zéro et Launcher)
+**Votre analyse :** Vous avez identifié le risque de plantage si `totalEcom` est à 0 et expliqué le rôle de la classe `Launcher` pour l'initialisation de JavaFX.
+
+* **Mon retour :** Très bien. Sans cette vérification mathématique, l'application crasherait brutalement avec une `ArithmeticException` (Runtime Error). Concernant le `Launcher`, c'est effectivement une astuce technique essentielle : en n'héritant pas de `Application`, il sert de point d'entrée "neutre" pour forcer la machine virtuelle Java à charger les modules JavaFX sans être bloquée par les règles strictes de modularité des JDK récents.
+
+=== 5. Conception Orientée Objet : La critique de `instanceof`
+**Votre analyse :** Vous expliquez que `instanceof` permet d'identifier le type pour séparer E-commerce et Magasin, mais vous ajoutez que *ce n'est pas la solution la plus propre et qu'il faudrait utiliser le polymorphisme*.
+
+[NOTE]
+.L'œil de l'expert - Le principe Ouvert/Fermé
+====
+C'est la meilleure remarque  ! L'utilisation de `instanceof` est ce qu'on appelle un "Anti-Pattern" (une mauvaise pratique courante).
+Elle viole le principe fondamental du **Polymorphisme** et le principe **Ouvert/Fermé (Open/Closed Principle)**.
+
+Si Nasdy décide d'ajouter un nouveau type de vente (ex: "Vente Privée" ou "Vente Téléphone"), il faudrait rouvrir votre code et ajouter une nouvelle condition `else if (uneVente instanceof ...)`.
+La solution propre consiste à définir une méthode (ex: `getFraisGestion()`) dans la classe mère `Vente`, et de laisser chaque classe fille (`VenteEcommerce`, `VenteMagasin`) définir son propre comportement avec l'annotation `@Override`. Ainsi, le code extérieur appelle simplement `uneVente.getFraisGestion()` sans avoir besoin de connaître le type exact de l'objet.
+====
+
+**Bilan de la synthèse :** très bonne synthèse qui restait à valider. Vous avez compris non seulement *comment* écrire le code, mais surtout *pourquoi* on l'écrit d'une certaine manière.
+
+== Conclusion
+
+*15 / 20*
+
+C'est bien Mme Poothapillai. Votre copie est bonne, particulièrement sur l'écriture du code Java et des déclencheurs SQL. Vous avez démontré une excellente assimilation des problématiques de Cybersécurité (OWASP, RGPD) et des normes logicielles (NF525).
+Pour obtenir une meilleure évaluation lors des prochains TP il faut:
+- m'appeler pour que je vérifie que vous maitrisez vos réponses (à EDC et de synthèse)
+- finaliser le prototype et me le montrer (ou inclure des copies d'écran): là vous avez inclu le prototype à votre projet sans me le montrer ...
+
+Autres points à améliorer:
+
+1. Les fichiers ADOC doivent avoir l'extension .adoc sinon ils sont illisibles (vos 2 fichiers)
+2. C'est plus simple avec une seule branche, là vous en avez 2: il faut donc anticiper et planifier le push Git en avance
